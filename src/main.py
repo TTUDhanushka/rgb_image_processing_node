@@ -2,7 +2,7 @@
 
 # Author:       Dhanushka Liyanage
 # Date created: 2025-01-05
-# Description:  Read rtsp camera streams from RGB cameras and publish images into Image topics.
+# Description:  Read Image topics and run semantic segmentation.
 
 from sensor_msgs.msg import Image
 import rospy
@@ -12,27 +12,29 @@ import numpy as np
 import sys
 from threading import Thread, Lock, Event
 from queue import Queue
+from segmentation import RgbSegmentation
+
 
 # Listen to ROS image topics
-def callback(data):
+def callback(data, rgb_segmenter):
     bridge = CvBridge()
 
     rospy.loginfo("Receiving video frames")
 
     current_frame = bridge.imgmsg_to_cv2(data)
 
-    cv2.imshow("camera", current_frame)
+    # Get semantic segmentation
+    result = rgb_segmenter.predict(current_frame)
+    print(f"Callback img {result.shape} and type {result.dtype}")
 
+    # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
+    result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
+
+    cv2.imshow("Result", result)
+    # Generate shape files
+
+    # Publish to another ROS topic
     cv2.waitKey(1)
-
-
-# Then run NN classifier
-
-# Generate shape files
-
-# Publish to another ROS topic
-
-
 
 
 def main():
@@ -42,11 +44,15 @@ def main():
     rgb_image_topics = {'left_camera': '/cam1_image',
                         'right_camera': '/cam2_image'}
 
+    rgb_segmenter = RgbSegmentation()
+
+    rgb_segmenter.load_saved_model()
 
     # topics sub
     left_cam_subscriber = rospy.Subscriber('cam1_image',
                                             Image,
-                                            callback)
+                                            callback,
+                                            rgb_segmenter,)
 
     try:
 

@@ -41,10 +41,10 @@ class RgbSegmentation:
 
         self.model.to(self.device)
 
-    def hot_decode(self, image: np.ndarray) -> np.ndarray:
+    def hot_decode(self, input, image: np.ndarray) -> np.ndarray:
 
         if __debug__:
-            print(f"Image size: {image.size()}")
+            print(f"Image size: {image.size()} and type {image.dtype} and input {input.dtype}")
 
         height, width = image.size()
 
@@ -53,7 +53,11 @@ class RgbSegmentation:
         for i in range(height):
             for j in range(width):
                 key = image[i, j].item()
-                result_image[i, j, :] = self.object_classes[key]
+                result_image[i, j, :] = self.object_classes[key] 
+
+        for i in range(height):
+            for j in range(width):
+                result_image[i, j, :] = ((input[i,j, :] * self.overlay_opacity ) + (result_image[i, j, :] * (1 - self.overlay_opacity ))).astype(np.uint8)
 
         return result_image
 
@@ -80,7 +84,7 @@ class RgbSegmentation:
         output_preds = torch.argmax(preds['out'], dim=1)
         output_pred_img = torch.squeeze(output_preds, dim=0)
 
-        segmentation_output = self.hot_decode(output_pred_img)
+        segmentation_output = self.hot_decode(input_image, output_pred_img)
 
         return segmentation_output
 

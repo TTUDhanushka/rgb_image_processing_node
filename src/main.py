@@ -25,31 +25,12 @@ def pixel_to_geo_coords(classification_img):
 def cam1_callback(data, rgb_segmenter, publisher):
     bridge = CvBridge()
 
-    rospy.loginfo("Receiving video frames")
-
-    current_frame = bridge.imgmsg_to_cv2(data)
-
-    # Get semantic segmentation
-    result = rgb_segmenter.predict(current_frame)
-    print(f"Callback img {result.shape} and type {result.dtype}")
-
-    # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
-    result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
-
-    cv2.imshow("Result", result)
-    # Generate shape files
-
-    # Publish to another ROS topic
-    cv2.waitKey(1)
-
-def cam2_callback(data, rgb_segmenter, publisher):
-    bridge = CvBridge()
-
     PREVIEW_HEIGHT, PREVIEW_WIDTH = 280, 560
 
     rospy.loginfo("Receiving video frames")
 
-    current_frame = bridge.imgmsg_to_cv2(data)
+    # current_frame = bridge.imgmsg_to_cv2(data)
+    current_frame = bridge.compressed_imgmsg_to_cv2(data, desired_encoding='bgr8')
 
     # Get semantic segmentation
     result = rgb_segmenter.predict(current_frame)
@@ -59,7 +40,43 @@ def cam2_callback(data, rgb_segmenter, publisher):
     result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
     scaled_image = cv2.resize(result, (PREVIEW_WIDTH, PREVIEW_HEIGHT))
 
-    compressed_img = cv2.imencode('jpg', scaled_image)
+    _, compressed_img = cv2.imencode('.jpg', scaled_image)
+
+    # Formulate compressed image message
+    msg = CompressedImage()
+    msg.header.stamp = rospy.Time.now()
+    msg.format = "jpeg"
+    msg.data = np.array(compressed_img).tobytes()
+
+    # Publish the image result
+    publisher.publish(msg)
+
+    # cv2.imshow("Result", result)
+    # # Generate shape files
+
+    # # Publish to another ROS topic
+    # cv2.waitKey(1)
+    rospy.sleep(1)
+
+def cam2_callback(data, rgb_segmenter, publisher):
+    bridge = CvBridge()
+
+    PREVIEW_HEIGHT, PREVIEW_WIDTH = 280, 560
+
+    rospy.loginfo("Receiving video frames")
+
+    # current_frame = bridge.imgmsg_to_cv2(data)
+    current_frame = bridge.compressed_imgmsg_to_cv2(data, desired_encoding='bgr8')
+
+    # Get semantic segmentation
+    result = rgb_segmenter.predict(current_frame)
+    print(f"Callback img {result.shape} and type {result.dtype}")
+
+    # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
+    result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
+    scaled_image = cv2.resize(result, (PREVIEW_WIDTH, PREVIEW_HEIGHT))
+
+    _, compressed_img = cv2.imencode('.jpg', scaled_image)
 
     # Formulate compressed image message
     msg = CompressedImage()
@@ -70,11 +87,12 @@ def cam2_callback(data, rgb_segmenter, publisher):
     # Publish the image result
     publisher.Publish(msg)
 
-    cv2.imshow("Result", result)
-    # Generate shape files
+    # cv2.imshow("Result", result)
+    # # Generate shape files
 
-    # Publish to another ROS topic
-    cv2.waitKey(1)
+    # # Publish to another ROS topic
+    # cv2.waitKey(1)
+    rospy.sleep(1)
 
 def main():
     # ROS Node
@@ -92,16 +110,10 @@ def main():
 
     # topics sub
     left_cam_subscriber = rospy.Subscriber('cam1_image',
-                                            Image,
-                                            cam1_callback,
-                                            rgb_segmenter,
-                                            cam1_classification_preview_pub,)
+                                            CompressedImage, lambda data: cam1_callback(data, rgb_segmenter, cam1_classification_preview_pub))
 
-    right_cam_subscriber = rospy.Subscriber('cam2_image',
-                                            Image,
-                                            cam2_callback,
-                                            rgb_segmenter,
-                                            cam2_classification_preview_pub,)
+    # right_cam_subscriber = rospy.Subscriber('cam2_image',
+    #                                         CompressedImage, lambda data: cam2_callback(data, rgb_segmenter, cam2_classification_preview_pub))
 
     try:
 

@@ -5,7 +5,8 @@
 # Description:  Read Image topics and run semantic segmentation.
 
 from sensor_msgs.msg import Image, CompressedImage
-import rospy
+import rclpy
+from rclpy.node import Node
 from cv_bridge import CvBridge, CvBridgeError
 import cv2
 import numpy as np
@@ -14,89 +15,93 @@ from threading import Thread, Lock, Event
 from queue import Queue
 from segmentation import RgbSegmentation
 
+class Publisher(Node):
+    def __init__():
+        super().__init__('rgb_image_processing_node')
 
-def pixel_to_geo_coords(classification_img):
-    image_width, image_height = 1024, 512
-    focal_length = 1000  # Focal length in pixels
 
-    principal_point = (image_width / 2, image_height / 2)  # Principal point (cx, cy)
+    def pixel_to_geo_coords(self, classification_img):
+        image_width, image_height = 1024, 512
+        focal_length = 1000  # Focal length in pixels
 
-# Listen to ROS image topics
-def cam1_callback(data, rgb_segmenter, publisher):
-    bridge = CvBridge()
+        principal_point = (image_width / 2, image_height / 2)  # Principal point (cx, cy)
 
-    PREVIEW_HEIGHT, PREVIEW_WIDTH = 280, 560
+    # Listen to ROS image topics
+    def cam1_callback(self, data, rgb_segmenter, publisher):
+        bridge = CvBridge()
 
-    rospy.loginfo("Receiving video frames")
+        PREVIEW_HEIGHT, PREVIEW_WIDTH = 280, 560
 
-    # current_frame = bridge.imgmsg_to_cv2(data)
-    current_frame = bridge.compressed_imgmsg_to_cv2(data, desired_encoding='bgr8')
+        rospy.loginfo("Receiving video frames")
 
-    # Get semantic segmentation
-    result = rgb_segmenter.predict(current_frame)
-    print(f"Callback img {result.shape} and type {result.dtype}")
+        # current_frame = bridge.imgmsg_to_cv2(data)
+        current_frame = bridge.compressed_imgmsg_to_cv2(data, desired_encoding='bgr8')
 
-    # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
-    result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
-    scaled_image = cv2.resize(result, (PREVIEW_WIDTH, PREVIEW_HEIGHT))
+        # Get semantic segmentation
+        result = rgb_segmenter.predict(current_frame)
+        print(f"Callback img {result.shape} and type {result.dtype}")
 
-    _, compressed_img = cv2.imencode('.jpg', scaled_image)
+        # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
+        result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
+        scaled_image = cv2.resize(result, (PREVIEW_WIDTH, PREVIEW_HEIGHT))
 
-    # Formulate compressed image message
-    msg = CompressedImage()
-    msg.header.stamp = rospy.Time.now()
-    msg.format = "jpeg"
-    msg.data = np.array(compressed_img).tobytes()
+        _, compressed_img = cv2.imencode('.jpg', scaled_image)
 
-    # Publish the image result
-    publisher.publish(msg)
+        # Formulate compressed image message
+        msg = CompressedImage()
+        msg.header.stamp = rospy.Time.now()
+        msg.format = "jpeg"
+        msg.data = np.array(compressed_img).tobytes()
 
-    # cv2.imshow("Result", result)
-    # # Generate shape files
+        # Publish the image result
+        publisher.publish(msg)
 
-    # # Publish to another ROS topic
-    # cv2.waitKey(1)
-    rospy.sleep(1)
+        # cv2.imshow("Result", result)
+        # # Generate shape files
 
-def cam2_callback(data, rgb_segmenter, publisher):
-    bridge = CvBridge()
+        # # Publish to another ROS topic
+        # cv2.waitKey(1)
+        rospy.sleep(1)
 
-    PREVIEW_HEIGHT, PREVIEW_WIDTH = 280, 560
+    def cam2_callback(self, data, rgb_segmenter, publisher):
+        bridge = CvBridge()
 
-    rospy.loginfo("Receiving video frames")
+        PREVIEW_HEIGHT, PREVIEW_WIDTH = 280, 560
 
-    # current_frame = bridge.imgmsg_to_cv2(data)
-    current_frame = bridge.compressed_imgmsg_to_cv2(data, desired_encoding='bgr8')
+        rospy.loginfo("Receiving video frames")
 
-    # Get semantic segmentation
-    result = rgb_segmenter.predict(current_frame)
-    print(f"Callback img {result.shape} and type {result.dtype}")
+        # current_frame = bridge.imgmsg_to_cv2(data)
+        current_frame = bridge.compressed_imgmsg_to_cv2(data, desired_encoding='bgr8')
 
-    # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
-    result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
-    scaled_image = cv2.resize(result, (PREVIEW_WIDTH, PREVIEW_HEIGHT))
+        # Get semantic segmentation
+        result = rgb_segmenter.predict(current_frame)
+        print(f"Callback img {result.shape} and type {result.dtype}")
 
-    _, compressed_img = cv2.imencode('.jpg', scaled_image)
+        # OpenCV treats image in BGR color combination. Converting RGB to BGR for display.
+        result = cv2.cvtColor(result, cv2.COLOR_BGR2RGB)
+        scaled_image = cv2.resize(result, (PREVIEW_WIDTH, PREVIEW_HEIGHT))
 
-    # Formulate compressed image message
-    msg = CompressedImage()
-    msg.header.stamp = rospy.Time.now()
-    msg.format = "jpeg"
-    msg.data = np.array(compressed_img).tobytes()
+        _, compressed_img = cv2.imencode('.jpg', scaled_image)
 
-    # Publish the image result
-    publisher.Publish(msg)
+        # Formulate compressed image message
+        msg = CompressedImage()
+        msg.header.stamp = rospy.Time.now()
+        msg.format = "jpeg"
+        msg.data = np.array(compressed_img).tobytes()
 
-    # cv2.imshow("Result", result)
-    # # Generate shape files
+        # Publish the image result
+        publisher.Publish(msg)
 
-    # # Publish to another ROS topic
-    # cv2.waitKey(1)
-    rospy.sleep(1)
+        # cv2.imshow("Result", result)
+        # # Generate shape files
+
+        # # Publish to another ROS topic
+        # cv2.waitKey(1)
+        rospy.sleep(1)
 
 def main():
     # ROS Node
-    rospy.init_node('rgb_img_processing_node', anonymous=False)
+    rclpy.init()
 
     rgb_image_topics = {'left_camera': '/cam1_image',
                         'right_camera': '/cam2_image'}
